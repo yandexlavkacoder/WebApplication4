@@ -1,12 +1,16 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using WebApplication4;
 using WebApplication4.Authorization;
+using WebApplication4.Controllers;
 using WebApplication4.Repositories;
 using WebApplication4.Services;
 using WebApplication4.Swagger;
@@ -83,7 +87,7 @@ builder.Services.AddCors(options =>
             .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .WithExposedHeaders("Retry-After", "X-Total-Count");
+            .WithExposedHeaders("Retry-After", "X-Total-Count", "api-supported-versions");
     });
 });
 
@@ -112,8 +116,50 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+
+var defaultApiVersion = new ApiVersion(1, 0);
+builder.Services
+    .AddApiVersioning(options =>
+    {
+        options.DefaultApiVersion = defaultApiVersion;
+        options.AssumeDefaultVersionWhenUnspecified = false;
+        options.ReportApiVersions = true;
+        options.ApiVersionReader = new QueryStringApiVersionReader("api-version");
+    })
+    .AddMvc(options =>
+    {
+        options.Conventions.Controller<CartItemsController>().IsApiVersionNeutral();
+        options.Conventions.Controller<CartsController>().IsApiVersionNeutral();
+        options.Conventions.Controller<CategoriesController>().IsApiVersionNeutral();
+        options.Conventions.Controller<OrderItemsController>().IsApiVersionNeutral();
+        options.Conventions.Controller<OrdersController>().IsApiVersionNeutral();
+        options.Conventions.Controller<RolesController>().IsApiVersionNeutral();
+        options.Conventions.Controller<StockReservationsController>().IsApiVersionNeutral();
+        options.Conventions.Controller<UsersController>().IsApiVersionNeutral();
+    })
+    .AddApiExplorer(options =>
+    {
+        options.GroupNameFormat = "'v'VVV";
+        options.SubstituteApiVersionInUrl = false;
+    });
+
+builder.Services.AddProblemDetails();
+
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("all", new OpenApiInfo
+    {
+        Title = "Shop API",
+        Version = "1.0 / 2.0",
+    });
+
+    // Keep one description for each action shared with the default version.
+    options.DocInclusionPredicate((_, description) =>
+        description.ApiVersion is null ||
+        description.ApiVersion == defaultApiVersion ||
+        !description.ActionDescriptor.ApiVersionMetadata.IsMappedTo(defaultApiVersion));
+    options.ResolveConflictingActions(ProductListSwagger.ResolveConflict);
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,
@@ -124,6 +170,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 
     options.OperationFilter<AuthorizeOperationFilter>();
+    options.OperationFilter<ApiVersionDropdownOperationFilter>();
 });
 
 var app = builder.Build();
@@ -131,7 +178,8 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+        options.SwaggerEndpoint("all/swagger.json", "Shop API 1.0 / 2.0"));
 }
 
 app.UseHttpsRedirection();

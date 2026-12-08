@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using WebApplication4.DTO;
@@ -6,6 +7,7 @@ using WebApplication4.Services;
 namespace WebApplication4.Controllers;
 
 [ApiController]
+[ApiVersionNeutral]
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {

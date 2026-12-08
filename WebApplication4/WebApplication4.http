@@ -1,7 +1,16 @@
 @host = https://localhost:7218
 
 ###
-GET {{host}}/api/products?page=1&pageSize=5
+GET {{host}}/api/products?api-version=1.0&page=1&pageSize=5
+
+###
+GET {{host}}/api/products?api-version=2.0&page=1&pageSize=5
+
+###
+GET {{host}}/api/products
+
+###
+GET {{host}}/api/products?api-version=3.0
 
 ###
 POST {{host}}/api/auth/register
